@@ -10,14 +10,14 @@ defmodule SiwappWeb.Telemetry do
 
   @impl Supervisor
   def init(_arg) do
-    children = [
-      # Telemetry poller will execute the given period measurements
-      # every 10_000ms. Learn more here: https://hexdocs.pm/telemetry_metrics
-      {:telemetry_poller, measurements: periodic_measurements(), period: :timer.seconds(10)},
-      {TelemetryMetricsPrometheus, [metrics: metrics()]}
-      # Add reporters as children of your supervision tree.
-      # {Telemetry.Metrics.ConsoleReporter, metrics: metrics()}
-    ]
+    children =
+      [
+        # Telemetry poller will execute the given period measurements
+        # every 10_000ms. Learn more here: https://hexdocs.pm/telemetry_metrics
+        {:telemetry_poller, measurements: periodic_measurements(), period: :timer.seconds(10)}
+        # Add reporters as children of your supervision tree.
+        # {Telemetry.Metrics.ConsoleReporter, metrics: metrics()}
+      ] ++ prometheus_children()
 
     Supervisor.init(children, strategy: :one_for_one)
   end
@@ -156,5 +156,20 @@ defmodule SiwappWeb.Telemetry do
          } = metadata
        ) do
     Map.put(metadata, :operation_name, name)
+  end
+
+  @spec prometheus_children :: [{module(), keyword()}]
+  defp prometheus_children do
+    config = Application.get_env(:siwapp, __MODULE__, [])
+
+    if Keyword.get(config, :prometheus_enabled, true) do
+      ip = Keyword.get(config, :prometheus_ip, {127, 0, 0, 1})
+      port = Keyword.get(config, :prometheus_port, 9568)
+      opts = [metrics: metrics(), port: port, plug_cowboy_opts: [ip: ip]]
+
+      [{TelemetryMetricsPrometheus, opts}]
+    else
+      []
+    end
   end
 end
