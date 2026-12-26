@@ -170,3 +170,28 @@ if config_env() == :prod do
   #
   # See https://hexdocs.pm/swoosh/Swoosh.html#module-installation for details.
 end
+
+# Prometheus metrics exporter configuration:
+# - PROMETHEUS_METRICS_ENABLED (default: "true"): set to "false"/"0" to disable
+# - PROMETHEUS_METRICS_IP (default: "127.0.0.1"): bind IP (e.g. "0.0.0.0" or private/VPN IP)
+# - PROMETHEUS_METRICS_PORT (default: "9568"): TCP port for /metrics endpoint
+prometheus_enabled =
+  String.downcase(System.get_env("PROMETHEUS_METRICS_ENABLED", "true")) in ~w(true 1)
+
+prometheus_ip_str = System.get_env("PROMETHEUS_METRICS_IP", "127.0.0.1")
+
+prometheus_ip =
+  case :inet.parse_address(String.to_charlist(prometheus_ip_str)) do
+    {:ok, ip} ->
+      ip
+
+    {:error, :einval} ->
+      raise "Invalid PROMETHEUS_METRICS_IP: #{inspect(prometheus_ip_str)}"
+  end
+
+prometheus_port = String.to_integer(System.get_env("PROMETHEUS_METRICS_PORT", "9568"))
+
+config :siwapp, SiwappWeb.Telemetry,
+  prometheus_enabled: prometheus_enabled,
+  prometheus_ip: prometheus_ip,
+  prometheus_port: prometheus_port
